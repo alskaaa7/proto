@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>C/C++ Analyzer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    /* --- переменные темы --- */
+    :root {
+      --bg:        #0e0e0e;
+      --surface:   #161616;
+      --border:    #2a2a2a;
+      --border2:   #383838;
+      --accent:    #78c8ff;
+      --accent2:   #b4ff9b;
+      --warn:      #ffcc55;
+      --danger:    #ff6b6b;
+      --text:      #e8e8e8;
+      --muted:     #777;
+      --mono:      'IBM Plex Mono', monospace;
+      --sans:      'IBM Plex Sans', sans-serif;
+    }
+
+    /* --- сброс и базовые стили --- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* --- шапка --- */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+    }
+
+    .logo {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: 0.05em;
+    }
+
+    .logo span { color: var(--muted); }
+
+    /* --- навигация --- */
+    nav {
+      display: flex;
+      gap: 2px;
+      margin-left: auto;
+    }
+
+    nav button {
+      background: none;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 5px 14px;
+      cursor: pointer;
+      border-radius: 3px;
+      transition: all 0.15s;
+    }
+
+    nav button:hover { color: var(--text); border-color: var(--border2); }
+    nav button.active { color: var(--accent); border-color: var(--accent); }
+
+    /* --- основной контент --- */
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 28px 24px;
+    }
+
+    /* --- страницы --- */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* --- зона загрузки --- */
+    .drop-zone {
+      border: 1px dashed var(--border2);
+      border-radius: 4px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      background: var(--surface);
+      margin-bottom: 20px;
+    }
+
+    .drop-zone:hover, .drop-zone.dragging {
+      border-color: var(--accent);
+      background: rgba(120, 200, 255, 0.04);
+    }
+
+    .drop-zone .drop-icon {
+      font-size: 32px;
+      margin-bottom: 12px;
+      color: var(--muted);
+    }
+
+    .drop-zone p { color: var(--muted); margin-bottom: 6px; }
+    .drop-zone strong { color: var(--text); }
+
+    .drop-zone .ext-list {
+      display: inline-flex;
+      gap: 6px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    .tag {
+      padding: 2px 8px;
+      border: 1px solid var(--border2);
+      border-radius: 2px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .tag.c { border-color: var(--accent2); color: var(--accent2); }
+
+    /* --- кнопки --- */
+    .btn {
+      font-family: var(--mono);
+      font-size: 12px;
+      padding: 7px 16px;
+      border-radius: 3px;
+      border: 1px solid var(--border2);
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #000;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover { filter: brightness(1.1); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: none;
+      color: var(--muted);
+    }
+
+    .btn-ghost:hover { color: var(--text); border-color: var(--text); }
+
+    .btn-danger {
+      background: none;
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .btn-danger:hover { background: rgba(255, 107, 107, 0.1); }
+
+    /* --- статусные сообщения --- */
+    .msg {
+      padding: 10px 14px;
+      border-radius: 3px;
+      margin-bottom: 16px;
+      font-size: 12px;
+    }
+
+    .msg-ok   { background: rgba(180, 255, 155, 0.07); border-left: 3px solid var(--accent2); color: var(--accent2); }
+    .msg-warn { background: rgba(255, 204, 85, 0.07);  border-left: 3px solid var(--warn);    color: var(--warn); }
+    .msg-err  { background: rgba(255, 107, 107, 0.07); border-left: 3px solid var(--danger);  color: var(--danger); }
+
+    /* --- прогресс-бар --- */
+    .progress-wrap {
+      height: 2px;
+      background: var(--border);
+      border-radius: 2px;
+      margin: 12px 0;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.2s;
+      width: 0%;
+    }
+
+    /* --- статистика --- */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 24px;
+    }
+
+    .stat-cell {
+      background: var(--surface);
+      padding: 18px 16px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 28px;
+      font-weight: 600;
+      color: var(--accent);
+      display: block;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    /* --- секции результатов --- */
+    .result-section {
+      margin-bottom: 20px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .section-head:hover { background: #1c1c1c; }
+
+    .section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text);
+      letter-spacing: 0.04em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-badge {
+      background: var(--border);
+      color: var(--muted);
+      padding: 1px 7px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+
+    .chevron {
+      color: var(--muted);
+      transition: transform 0.2s;
+      font-size: 10px;
+    }
+
+    .section-head.open .chevron { transform: rotate(180deg); }
+
+    .section-body {
+      border: 1px solid var(--border);
+      border-radius: 0 0 4px 4px;
+      overflow: hidden;
+      display: none;
+    }
+
+    .section-body.open { display: block; }
+
+    /* --- таблицы --- */
+    .tbl {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    .tbl td {
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+      vertical-align: middle;
+    }
+
+    .tbl tr:last-child td { border-bottom: none; }
+
+    .tbl tr:hover td { background: rgba(255,255,255,0.02); }
+
+    .tbl .num {
+      color: var(--muted);
+      width: 40px;
+      text-align: right;
+      padding-right: 16px;
+    }
+
+    code {
+      color: var(--accent2);
+      font-family: var(--mono);
+    }
+
+    /* --- превью кода --- */
+    .code-wrap {
+      background: #111;
+      max-height: 420px;
+      overflow-y: auto;
+      padding: 16px;
+      font-size: 12px;
+      line-height: 1.7;
+      white-space: pre;
+      overflow-x: auto;
+      color: #ccc;
+    }
+
+    /* --- список файлов --- */
+    .file-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+      background: var(--border);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .file-row {
+      display: grid;
+      grid-template-columns: 1fr 90px 90px 110px auto;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 14px;
+      background: var(--surface);
+      transition: background 0.12s;
+    }
+
+    .file-row:hover { background: #1a1a1a; }
+
+    .file-name {
+      font-weight: 500;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-size, .file-date { color: var(--muted); font-size: 12px; }
+
+    .file-actions { display: flex; gap: 6px; justify-content: flex-end; }
+
+    /* --- хедер списка --- */
+    .list-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+
+    .list-header h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* --- пустое состояние --- */
+    .empty {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--muted);
+    }
+
+    .empty p { margin-top: 8px; font-size: 12px; }
+
+    /* --- имя файла в результатах --- */
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .result-fname {
+      font-size: 16px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .result-meta {
+      display: flex;
+      gap: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .result-meta span { display: flex; align-items: center; gap: 4px; }
+
+    .badge {
+      padding: 2px 9px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+
+    .badge-c   { background: rgba(180,255,155,0.1); color: var(--accent2); border: 1px solid rgba(180,255,155,0.3); }
+    .badge-txt { background: rgba(255,204,85,0.1);  color: var(--warn);    border: 1px solid rgba(255,204,85,0.3); }
+
+    /* --- скроллбар --- */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+    /* --- анимация появления --- */
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .fade-in { animation: fadeIn 0.2s ease forwards; }
+
+    /* --- выбранный файл --- */
+    .selected-file {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border2);
+      border-radius: 4px;
+      margin-bottom: 16px;
+    }
+
+    .selected-file .fname { font-weight: 500; }
+    .selected-file .fsize { color: var(--muted); font-size: 12px; }
+    .selected-file .remove { margin-left: auto; }
+
+    /* --- спиннер --- */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid var(--border2);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">C/C++ <span>/</span> Analyzer</div>
+  <nav>
+    <button class="active" onclick="showPage('upload')">загрузить</button>
+    <button onclick="showPage('files'); loadFiles()">файлы</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- страница загрузки -->
+  <div class="page active" id="page-upload">
+
+    <div class="drop-zone" id="dropZone"
+      onclick="document.getElementById('fileInput').click()"
+      ondragover="handleDragOver(event)"
+      ondragleave="handleDragLeave(event)"
+      ondrop="handleDrop(event)"
+    >
+      <div class="drop-icon">[+]</div>
+      <p><strong>выберите файл или перетащите сюда</strong></p>
+      <p>поддерживаются c/c++ исходники и заголовки</p>
+      <div class="ext-list">
+        <span class="tag c">.c</span>
+        <span class="tag c">.cpp</span>
+        <span class="tag c">.h</span>
+        <span class="tag c">.hpp</span>
+        <span class="tag c">.cc</span>
+        <span class="tag c">.cxx</span>
+        <span class="tag">.txt</span>
+        <span class="tag">другие</span>
+      </div>
+      <input type="file" id="fileInput" style="display:none" onchange="onFileSelect(event)">
+    </div>
+
+    <div id="selectedFile" style="display:none"></div>
+    <div id="uploadMsg"></div>
+
+    <div id="progressWrap" style="display:none">
+      <div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+    </div>
+
+    <div style="display:flex; gap:8px; align-items:center" id="uploadControls" style="display:none">
+      <button class="btn btn-primary" id="uploadBtn" onclick="uploadFile()" style="display:none">
+        загрузить и анализировать
+      </button>
+    </div>
+
+  </div>
+
+  <!-- страница со списком файлов -->
+  <div class="page" id="page-files">
+    <div class="list-header">
+      <h2>загруженные файлы</h2>
+      <button class="btn btn-ghost" onclick="loadFiles()">обновить</button>
+    </div>
+    <div id="fileList"><div class="empty">загрузка...</div></div>
+  </div>
+
+  <!-- страница результатов анализа -->
+  <div class="page" id="page-result">
+    <div id="resultContent"></div>
+  </div>
+
+</main>
+
+<script>
+  // --- состояние ---
+  let selectedFile = null;
+
+  // --- навигация ---
+  function showPage(name) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.getElementById('page-' + name).classList.add('active');
+    // подсвечиваем нужную кнопку nav
+    const map = { upload: 0, files: 1, result: -1 };
+    const idx = map[name];
+    if (idx >= 0) document.querySelectorAll('nav button')[idx].classList.add('active');
+  }
+
+  // --- форматирование ---
+  function fmtSize(bytes) {
+    if (!bytes) return '0 B';
+    const k = 1024;
+    const s = ['B', 'KB', 'MB', 'GB'];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return (bytes / Math.pow(k, i)).toFixed(1) + ' ' + s[i];
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // --- зона перетаскивания ---
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('dropZone').classList.add('dragging');
+  }
+
+  function handleDragLeave(e) {
+    document.getElementById('dropZone').classList.remove('dragging');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('dropZone').classList.remove('dragging');
+    const file = e.dataTransfer.files[0];
+    if (file) setFile(file);
+  }
+
+  function onFileSelect(e) {
+    const file = e.target.files[0];
+    if (file) setFile(file);
+  }
+
+  function setFile(file) {
+    selectedFile = file;
+    const wrap = document.getElementById('selectedFile');
+    wrap.style.display = 'flex';
+    wrap.innerHTML = `
+      <div class="selected-file fade-in">
+        <div>
+          <div class="fname">${escHtml(file.name)}</div>
+          <div class="fsize">${fmtSize(file.size)}</div>
+        </div>
+        <button class="btn btn-ghost remove" onclick="clearFile()">убрать</button>
+      </div>
+    `;
+    document.getElementById('uploadMsg').innerHTML = '';
+    document.getElementById('uploadBtn').style.display = 'inline-flex';
+    document.getElementById('progressBar').style.width = '0%';
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    document.getElementById('selectedFile').style.display = 'none';
+    document.getElementById('uploadBtn').style.display = 'none';
+    document.getElementById('uploadMsg').innerHTML = '';
+    document.getElementById('fileInput').value = '';
+  }
+
+  // --- загрузка файла ---
+  async function uploadFile() {
+    if (!selectedFile) return;
+
+    const btn = document.getElementById('uploadBtn');
+    const prog = document.getElementById('progressWrap');
+    const bar  = document.getElementById('progressBar');
+    const msg  = document.getElementById('uploadMsg');
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> загружается...';
+    prog.style.display = 'block';
+    msg.innerHTML = '';
+
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+
+    try {
+      // xhr чтобы отслеживать прогресс
+      const result = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/api/upload');
+
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            bar.style.width = Math.round((e.loaded / e.total) * 100) + '%';
+          }
+        };
+
+        xhr.onload = () => {
+          if (xhr.status === 200) resolve(JSON.parse(xhr.responseText));
+          else reject(new Error('статус ' + xhr.status));
+        };
+
+        xhr.onerror = () => reject(new Error('ошибка сети'));
+        xhr.send(fd);
+      });
+
+      bar.style.width = '100%';
+
+      if (result.success) {
+        msg.innerHTML = `<div class="msg msg-ok">файл принят: ${escHtml(result.file_name)} (${fmtSize(result.file_size)})</div>`;
+        // сразу переходим к анализу
+        await analyzeAndShow(result.file_id);
+      } else {
+        msg.innerHTML = `<div class="msg msg-err">${escHtml(result.error || 'ошибка')}</div>`;
+      }
+    } catch (err) {
+      msg.innerHTML = `<div class="msg msg-err">${escHtml(err.message)}</div>`;
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'загрузить и анализировать';
+      setTimeout(() => { prog.style.display = 'none'; }, 800);
+    }
+  }
+
+  // --- анализ файла и отображение ---
+  async function analyzeAndShow(fileId) {
+    showPage('result');
+
+    const cont = document.getElementById('resultContent');
+    cont.innerHTML = '<div style="padding:40px;color:var(--muted)"><span class="spinner"></span> анализируется...</div>';
+
+    try {
+      const res  = await fetch(`/api/analyze/${fileId}`);
+      const data = await res.json();
+
+      if (!data.success) {
+        cont.innerHTML = `<div class="msg msg-err">${escHtml(data.error || 'ошибка анализа')}</div>`;
+        return;
+      }
+
+      cont.innerHTML = buildResult(data, fileId);
+      // инициализируем сворачиваемые секции
+      initSections();
+
+    } catch (err) {
+      cont.innerHTML = `<div class="msg msg-err">ошибка: ${escHtml(err.message)}</div>`;
+    }
+  }
+
+  function buildResult(d, fileId) {
+    const badge = d.is_c_file
+      ? '<span class="badge badge-c">C/C++</span>'
+      : '<span class="badge badge-txt">текст</span>';
+
+    let html = `
+      <div class="result-header fade-in">
+        <div>
+          <div class="result-fname">${escHtml(d.file_name)} ${badge}</div>
+          <div class="result-meta">
+            <span>размер: ${fmtSize(d.file_size)}</span>
+            <span>изменён: ${fmtDate(d.modified)}</span>
+            ${d.extension ? `<span>тип: ${escHtml(d.extension)}</span>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <a href="/api/download/${fileId}" class="btn btn-ghost" download>скачать</a>
+          <button class="btn btn-danger" onclick="deleteFile('${fileId}')">удалить</button>
+        </div>
+      </div>
+    `;
+
+    if (d.warning) {
+      html += `<div class="msg msg-warn">${escHtml(d.warning)}</div>`;
+    }
+
+    // статистика строк — только для c/c++
+    if (d.is_c_file) {
+      html += `
+        <div class="stats-row fade-in">
+          <div class="stat-cell">
+            <span class="stat-value">${d.total_lines ?? 0}</span>
+            <div class="stat-label">всего строк</div>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value">${d.code_lines ?? 0}</span>
+            <div class="stat-label">строк кода</div>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value">${d.comment_lines ?? 0}</span>
+            <div class="stat-label">комментариев</div>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-value">${d.empty_lines ?? 0}</span>
+            <div class="stat-label">пустых строк</div>
+          </div>
+        </div>
+      `;
+
+      // функции
+      if (d.functions && d.functions.length > 0) {
+        html += buildSection('функции', d.functions.map((fn, i) =>
+          `<tr><td class="num">${i + 1}</td><td><code>${escHtml(fn)}</code></td></tr>`
+        ).join(''), d.functions.length, true);
+      }
+
+      // классы / структуры
+      if (d.classes && d.classes.length > 0) {
+        html += buildSection('классы и структуры', d.classes.map((c, i) =>
+          `<tr><td class="num">${i + 1}</td><td><code>${escHtml(c)}</code></td></tr>`
+        ).join(''), d.classes.length);
+      }
+
+      // директивы include
+      if (d.includes && d.includes.length > 0) {
+        html += buildSection('#include', d.includes.map((inc, i) =>
+          `<tr><td class="num">${i + 1}</td><td><code>${escHtml(inc)}</code></td></tr>`
+        ).join(''), d.includes.length);
+      }
+
+      // директивы define
+      if (d.defines && d.defines.length > 0) {
+        html += buildSection('#define', d.defines.map((def, i) =>
+          `<tr><td class="num">${i + 1}</td><td><code>${escHtml(def)}</code></td></tr>`
+        ).join(''), d.defines.length);
+      }
+    }
+
+    // превью содержимого
+    if (d.content_preview) {
+      const totalLines = d.total_lines_in_file || 0;
+      const note = totalLines > 200 ? ` (первые 200 из ${totalLines})` : '';
+      html += buildSection(
+        'содержимое файла' + note,
+        `<tr><td style="padding:0"><div class="code-wrap">${escHtml(d.content_preview)}</div></td></tr>`,
+        null,
+        true
+      );
+    }
+
+    return html;
+  }
+
+  function buildSection(title, rowsHtml, count, openByDefault) {
+    const id = 'sec-' + Math.random().toString(36).slice(2);
+    const badge = count !== null ? `<span class="count-badge">${count}</span>` : '';
+    const openClass = openByDefault ? ' open' : '';
+    return `
+      <div class="result-section fade-in">
+        <div class="section-head${openClass}" data-target="${id}" onclick="toggleSection(this)">
+          <div class="section-title">${escHtml(title)} ${badge}</div>
+          <span class="chevron">&#9660;</span>
+        </div>
+        <div class="section-body${openClass}" id="${id}">
+          <table class="tbl">${rowsHtml}</table>
+        </div>
+      </div>
+    `;
+  }
+
+  function toggleSection(head) {
+    const id = head.dataset.target;
+    const body = document.getElementById(id);
+    head.classList.toggle('open');
+    body.classList.toggle('open');
+  }
+
+  function initSections() {
+    // секции уже открыты по умолчанию там где нужно — ничего дополнительного
+  }
+
+  // --- список файлов ---
+  async function loadFiles() {
+    const cont = document.getElementById('fileList');
+    cont.innerHTML = '<div class="empty">загрузка...</div>';
+
+    try {
+      const res  = await fetch('/api/files');
+      const data = await res.json();
+
+      if (!data.success || !data.files.length) {
+        cont.innerHTML = `
+          <div class="empty">
+            <div style="font-size:24px;color:var(--muted)">[  ]</div>
+            <p>нет загруженных файлов</p>
+          </div>
+        `;
+        return;
+      }
+
+      cont.innerHTML = `
+        <div class="file-grid">
+          ${data.files.map(f => `
+            <div class="file-row">
+              <div>
+                <div class="file-name">${escHtml(f.name)}</div>
+                <div style="font-size:11px;color:var(--muted);margin-top:2px">
+                  ${f.is_c ? '<span style="color:var(--accent2)">C/C++</span>' : 'текст'}
+                  &middot; ${escHtml(f.extension || '')}
+                </div>
+              </div>
+              <div class="file-size">${fmtSize(f.size)}</div>
+              <div class="file-date" style="font-size:11px">${fmtDate(f.modified)}</div>
+              <div></div>
+              <div class="file-actions">
+                <button class="btn btn-primary" onclick="analyzeAndShow('${f.id}')">анализ</button>
+                <button class="btn btn-danger" onclick="deleteFile('${f.id}')">удалить</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (err) {
+      cont.innerHTML = `<div class="msg msg-err">ошибка загрузки: ${escHtml(err.message)}</div>`;
+    }
+  }
+
+  // --- удаление файла ---
+  async function deleteFile(fileId) {
+    if (!confirm('удалить файл?')) return;
+
+    try {
+      const res  = await fetch(`/api/files/${fileId}`, { method: 'DELETE' });
+      const data = await res.json();
+
+      if (data.success) {
+        // если мы на странице результатов — уходим на список
+        showPage('files');
+        loadFiles();
+      }
+    } catch (err) {
+      alert('ошибка: ' + err.message);
+    }
+  }
+
+  // --- безопасное экранирование html ---
+  function escHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+</script>
+
+</body>
+</html>
